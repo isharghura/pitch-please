@@ -3,11 +3,12 @@ import { Mic, ScreenAwake } from './audio'
 import { detectPitch } from './pitch'
 import { splitNote } from './notes'
 import { IN_TUNE_CENTS, Tuner, type Reading } from './tuner'
-import { STANDARD, type Tuning } from './tunings'
+import { loadSelected, noteLetters, saveSelected, type Tuning } from './tunings'
+import { openPicker } from './picker'
 
 const GAUGE_DEG = 60 // needle swing for 50 cents
 
-const tuning: Tuning = STANDARD
+let tuning: Tuning = loadSelected()
 const tuner = new Tuner(tuning.notes)
 const mic = new Mic()
 const awake = new ScreenAwake()
@@ -41,10 +42,11 @@ function render(): void {
     <main class="app" data-state="idle">
       <header class="top">
         <h1 class="logo">Pitch Please</h1>
-        <div class="tuning-btn" id="tuning-btn">
-          <span class="tuning-name">${tuning.name}</span>
-          <span class="tuning-notes">${tuning.notes.map((n) => splitNote(n).name).join(' ')}</span>
-        </div>
+        <button class="tuning-btn" id="tuning-btn" aria-label="Change tuning">
+          <span class="tuning-name"></span>
+          <span class="tuning-notes"></span>
+          <span class="tuning-chev" aria-hidden="true">▾</span>
+        </button>
       </header>
 
       <section class="meter">
@@ -70,6 +72,9 @@ function render(): void {
       </div>
     </main>`
 
+  $('.tuning-name').textContent = tuning.name
+  $('.tuning-notes').textContent = noteLetters(tuning.notes)
+  $('#tuning-btn').addEventListener('click', () => openPicker(tuning, setTuning))
   renderStrings()
   $('#start').hidden = mic.running
   $('#start-btn').addEventListener('click', start)
@@ -195,5 +200,13 @@ document.addEventListener('visibilitychange', () => {
     void awake.off()
   }
 })
+
+function setTuning(next: Tuning): void {
+  tuning = next
+  saveSelected(next.id)
+  tuner.setNotes(next.notes)
+  lastKey = ''
+  render()
+}
 
 render()
