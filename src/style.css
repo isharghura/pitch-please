@@ -177,6 +177,127 @@ button {
   text-align: center;
 }
 
+/* Big note with direction arrows either side */
+.note-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.arrows {
+  display: flex;
+  gap: 2px;
+}
+.arrows.right {
+  transform: scaleX(-1);
+}
+.arrows svg {
+  width: 18px;
+  height: 32px;
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 120ms;
+}
+.arrows svg.lit {
+  stroke: var(--accent);
+}
+
+/* Note ruler: where you are on the scale */
+.ruler {
+  width: 100%;
+  max-width: 380px;
+  margin-top: 14px;
+}
+.ruler-track {
+  position: relative;
+  height: 44px;
+}
+.ruler-track::after {
+  content: '';
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  bottom: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--line);
+}
+.ruler-zone {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 14px;
+  height: 18px;
+  transform: translateX(-50%);
+  border-radius: 4px;
+  background: var(--good);
+  opacity: 0.25;
+}
+.ruler-ticks i {
+  position: absolute;
+  bottom: 7px;
+  width: 2px;
+  height: 7px;
+  transform: translateX(-50%);
+  background: var(--line);
+  border-radius: 1px;
+}
+.ruler-ticks i.major {
+  height: 13px;
+  background: var(--muted);
+}
+.ruler-pill {
+  position: absolute;
+  top: 0;
+  min-width: 40px;
+  padding: 3px 10px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+  transition:
+    left 120ms ease-out,
+    background 150ms;
+}
+.ruler-pill::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-bottom: 0;
+  border-top-color: var(--accent);
+  transition: border-color 150ms;
+}
+.ruler-labels {
+  position: relative;
+  height: 24px;
+}
+.ruler-label {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ruler-label small {
+  font-size: 0.7em;
+  margin-left: 1px;
+}
+.ruler-label.target {
+  color: var(--text);
+  font-weight: 800;
+}
+
 .note {
   font-size: clamp(72px, 24vw, 112px);
   font-weight: 800;
@@ -665,9 +786,29 @@ button {
   font-weight: 700;
 }
 
+/* Short phones: tighten the meter so everything fits without scrolling. */
+@media (max-height: 700px) {
+  .gauge {
+    max-width: 270px;
+  }
+  .note {
+    font-size: clamp(60px, 18vw, 84px);
+  }
+  .hint {
+    margin-top: 4px;
+    font-size: 19px;
+  }
+  .ruler {
+    margin-top: 8px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sheet[open] {
     animation: none;
+  }
+  .ruler-pill {
+    transition: none;
   }
   .gauge .needle {
     transition: none;
