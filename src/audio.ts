@@ -4,6 +4,8 @@
 export class Mic {
   private ctx: AudioContext | null = null
   private analyser: AnalyserNode | null = null
+  // Held on purpose: some browsers garbage-collect an unreferenced source and the mic goes silent.
+  private source: MediaStreamAudioSourceNode | null = null
   private stream: MediaStream | null = null
   private buffer = new Float32Array(4096)
 
@@ -21,10 +23,10 @@ export class Mic {
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     })
     this.ctx = new AudioContext()
-    const source = this.ctx.createMediaStreamSource(this.stream)
+    this.source = this.ctx.createMediaStreamSource(this.stream)
     this.analyser = this.ctx.createAnalyser()
     this.analyser.fftSize = this.buffer.length
-    source.connect(this.analyser)
+    this.source.connect(this.analyser)
     if (this.ctx.state === 'suspended') await this.ctx.resume()
   }
 
