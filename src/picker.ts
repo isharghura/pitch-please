@@ -5,6 +5,8 @@ import { splitNote } from './notes'
 import {
   allTunings,
   GUITAR_TUNINGS,
+  INSTRUMENTS,
+  instrumentOf,
   loadCustom,
   MAX_STRINGS,
   MIN_STRINGS,
@@ -50,20 +52,33 @@ export function openPicker(current: Tuning, onPick: (t: Tuning) => void): void {
       </div>`
   }
 
+  // Which chip is open: an instrument id, or "yours" for saved tunings.
+  let tab = current.custom ? 'yours' : (instrumentOf(current)?.id ?? 'guitar')
+
   function showList(): void {
     const custom = loadCustom()
+    if (tab === 'yours' && !custom.length) tab = 'guitar'
+    const chips = [...(custom.length ? [{ id: 'yours', name: 'Yours' }] : []), ...INSTRUMENTS]
+    const list = tab === 'yours' ? custom : INSTRUMENTS.find((i) => i.id === tab)!.tunings
     dialog.innerHTML = `
       <div class="sheet-head">
         <h2>Choose a tuning</h2>
         <button class="icon-btn" data-close aria-label="Close">✕</button>
       </div>
+      <div class="chips" role="tablist">
+        ${chips
+          .map(
+            (c) =>
+              `<button class="chip${c.id === tab ? ' on' : ''}" role="tab" aria-selected="${c.id === tab}" data-tab="${c.id}">${esc(c.name)}</button>`,
+          )
+          .join('')}
+      </div>
       <div class="sheet-body">
+        <div class="rows">${list.map(row).join('')}</div>
         <button class="make-btn" data-new>+ Make your own</button>
-        ${custom.length ? `<h3>Your tunings</h3><div class="rows">${custom.map(row).join('')}</div>` : ''}
-        <h3>Guitar</h3>
-        <div class="rows">${GUITAR_TUNINGS.map(row).join('')}</div>
       </div>`
     wire()
+    dialog.querySelector('.chip.on')?.scrollIntoView({ inline: 'center', block: 'nearest' })
   }
 
   function showEditor(base: Tuning, existing: Tuning | null): void {
@@ -168,6 +183,12 @@ export function openPicker(current: Tuning, onPick: (t: Tuning) => void): void {
   function wire(): void {
     dialog.querySelector('[data-close]')?.addEventListener('click', () => dialog.close())
     dialog.querySelector('[data-new]')?.addEventListener('click', () => showEditor(current, null))
+    dialog.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
+      b.addEventListener('click', () => {
+        tab = b.dataset.tab!
+        showList()
+      }),
+    )
     dialog.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach((b) =>
       b.addEventListener('click', () => {
         const t = allTunings().find((x) => x.id === b.dataset.pick)

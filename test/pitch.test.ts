@@ -50,6 +50,22 @@ describe('detectPitch', () => {
     }
   })
 
+  it('finds a flat low B on a 5-string bass with the bass range', () => {
+    const f = noteToFreq('B0') * Math.pow(2, -40 / 1200)
+    const r = detectPitch(pluck(f), SR, { minFreq: 24, maxFreq: 430 })
+    expect(Math.abs(centsOff(r!.freq, f))).toBeLessThan(1)
+    const r44 = detectPitch(pluck(f), 44100, { minFreq: 24, maxFreq: 430 })
+    expect(r44).not.toBeNull()
+  })
+
+  it('finds ukulele and violin notes', () => {
+    for (const note of ['G4', 'C4', 'A4', 'E5']) {
+      const f = noteToFreq(note)
+      const r = detectPitch(pluck(f), SR, { minFreq: 180, maxFreq: 1450 })
+      expect(Math.abs(centsOff(r!.freq, f))).toBeLessThan(1)
+    }
+  })
+
   it('works at 44.1 kHz too', () => {
     const f = noteToFreq('E2')
     const buf = new Float32Array(N)
