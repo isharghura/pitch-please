@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detectRange, INSTRUMENTS, instrumentOf, loadCustom, loadSelected, noteLetters, saveCustom, saveSelected, shiftNote, STANDARD } from '../src/tunings'
+import { clampA4, detectRange, loadA4, saveA4, INSTRUMENTS, instrumentOf, loadCustom, loadSelected, noteLetters, saveCustom, saveSelected, shiftNote, STANDARD } from '../src/tunings'
 import { noteToMidi } from '../src/notes'
 
 function memoryStore() {
@@ -69,5 +69,17 @@ describe('tunings', () => {
 
   it('formats note letters', () => {
     expect(noteLetters(['Eb2', 'Ab2', 'F#3'])).toBe('Eb Ab F#')
+  })
+
+  it('stores the A4 reference within a sane range', () => {
+    const store = memoryStore()
+    expect(loadA4(store)).toBe(440)
+    saveA4(432, store)
+    expect(loadA4(store)).toBe(432)
+    saveA4(1000, store)
+    expect(loadA4(store)).toBe(466)
+    store.setItem('pitchplease.a4.v1', 'nope')
+    expect(loadA4(store)).toBe(440)
+    expect(clampA4(440.4)).toBe(440)
   })
 })

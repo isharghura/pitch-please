@@ -127,6 +127,11 @@ function isTuning(x: unknown): x is Tuning {
 // Saved in the browser only. Keys are versioned so the format can change later.
 const CUSTOM_KEY = 'pitchplease.custom.v1'
 const SELECTED_KEY = 'pitchplease.selected.v1'
+const A4_KEY = 'pitchplease.a4.v1'
+
+export const DEFAULT_A4 = 440
+export const MIN_A4 = 415
+export const MAX_A4 = 466
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
 const defaultStore = (): Store | null => (typeof localStorage === 'undefined' ? null : localStorage)
@@ -164,4 +169,18 @@ export function noteLetters(notes: string[]): string {
 
 export function newId(): string {
   return `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+}
+
+/** The reference pitch for A4 in Hz. Most music uses 440. */
+export function loadA4(store = defaultStore()): number {
+  const v = Number(store?.getItem(A4_KEY))
+  return Number.isFinite(v) && v >= MIN_A4 && v <= MAX_A4 ? v : DEFAULT_A4
+}
+
+export function saveA4(a4: number, store = defaultStore()): void {
+  store?.setItem(A4_KEY, String(clampA4(a4)))
+}
+
+export function clampA4(a4: number): number {
+  return Math.max(MIN_A4, Math.min(MAX_A4, Math.round(a4)))
 }
