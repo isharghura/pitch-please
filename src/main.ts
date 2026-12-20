@@ -3,7 +3,7 @@ import { Mic, ScreenAwake } from './audio'
 import { detectPitch } from './pitch'
 import { NoiseGate, rms } from './gate'
 import { noteToFreq, splitNote } from './notes'
-import { playNote } from './tone'
+import { playChime, playNote, unlockAudio } from './tone'
 import { IN_TUNE_CENTS, Tuner, type Reading } from './tuner'
 import { DEFAULT_A4, detectRange, loadA4, loadSelected, noteLetters, saveA4, saveSelected, type Tuning } from './tunings'
 import { openPicker } from './picker'
@@ -61,6 +61,11 @@ function render(): void {
         </button>
       </header>
 
+      <div class="mic-banner" id="mic-banner" hidden>
+        <p id="mic-msg"></p>
+        <button class="text-btn" id="mic-retry">Try again</button>
+      </div>
+
       <section class="meter">
         ${gaugeSvg()}
         <div class="readout" aria-live="polite">
@@ -84,23 +89,30 @@ function render(): void {
 
       <section class="strings" id="strings" aria-label="Strings. Tap one to hear its note."></section>
 
-      <div class="start" id="start">
-        <div class="start-card">
-          <div class="start-logo">Pitch Please</div>
-          <p class="start-sub">Free tuner for any tuning</p>
-          <button class="big-btn" id="start-btn">Start tuning</button>
-          <p class="start-note">Pitch Please listens through your mic to hear your strings. Nothing is recorded or sent anywhere.</p>
-          <p class="start-error" id="start-error" hidden></p>
-        </div>
-      </div>
     </main>`
 
   $('.tuning-name').textContent = tuning.name
   $('.tuning-notes').textContent = noteLetters(tuning.notes) + (a4 === DEFAULT_A4 ? '' : ` · A${a4}`)
   $('#tuning-btn').addEventListener('click', () => openPicker({ current: tuning, a4, onPick: setTuning, onA4: setA4 }))
   renderStrings()
-  $('#start').hidden = mic.running
-  $('#start-btn').addEventListener('click', start)
+  $('#mic-retry').addEventListener('click', () => void start())
+  renderBanner()
+}
+
+type MicStatus = 'asking' | 'ready' | 'blocked'
+let micStatus: MicStatus = 'asking'
+let micError = ''
+
+function renderBanner(): void {
+  $('#mic-banner').hidden = micStatus !== 'blocked'
+  $('#mic-msg').textContent = micError
+}
+
+function idleHint(target: string | null): string {
+  if (micStatus === 'asking') return 'Allow the mic so it can hear you'
+  if (micStatus === 'blocked') return 'The mic is off'
+  if (mic.suspended) return 'Tap anywhere to start listening'
+  return target ? `Listen, then play your ${target} string` : 'Play a string, or tap one to hear it'
 }
 
 function renderStrings(): void {
@@ -189,7 +201,7 @@ function update(r: Reading | null): void {
   } else {
     app.dataset.state = 'idle'
     app.style.setProperty('--needle', '0deg')
-    $('#hint').textContent = target !== null ? `Listen, then play your ${name} string` : 'Play a string, or tap one to hear it'
+    $('#hint').textContent = idleHint(target !== null ? name : null)
     renderRuler(target !== null ? tuning.notes[target] : null)
     $('#ruler-pill').hidden = true
     setArrows(0)
@@ -217,55 +229,77 @@ function setArrows(cents: number): void {
 }
 
 let lastKey = ''
-let looping = false
+let lastReading: Reading | null = null
 function loop(): void {
+  if (mic.suspended) {
+    // Audio is on hold until a tap. Start measuring the room fresh once it runs.
+    gate = new NoiseGate()
+  }
   if (mic.running && document.visibilityState === 'visible') {
     let result = null
-    if (performance.now() >= muteUntil) {
+    if (!mic.suspended && performance.now() >= muteUntil) {
       const buf = mic.read()
       // Only analyze sound clearly louder than the room, so hum and fans are ignored.
       if (gate.update(rms(buf))) result = detectPitch(buf, mic.sampleRate, { ...range, minRms: 0 })
     }
     const r = tuner.update(result, performance.now())
-    if (r?.justTuned) navigator.vibrate?.(40)
-    const key = r ? `${r.string}:${r.cents.toFixed(1)}:${r.heard}:${[...tuner.tuned].join()}` : `idle:${playing}`
-    if (key !== lastKey) {
-      lastKey = key
-      update(r)
+    lastReading = r
+    if (r?.justTuned) {
+      navigator.vibrate?.(40)
+      const allDone = tuner.tuned.size === tuning.notes.length
+      // Do not let the tuner hear its own chime.
+      muteUntil = Math.max(muteUntil, playChime(allDone) + 100)
     }
+  }
+  const r = mic.running ? lastReading : null
+  const key = r ? `${r.string}:${r.cents.toFixed(1)}:${r.heard}:${[...tuner.tuned].join()}` : `idle:${playing}:${micStatus}:${mic.suspended}`
+  if (key !== lastKey) {
+    lastKey = key
+    update(r)
   }
   requestAnimationFrame(loop)
 }
 
 async function start(): Promise<void> {
-  const err = $('#start-error')
-  err.hidden = true
+  micStatus = 'asking'
+  renderBanner()
+  lastKey = ''
   if (!navigator.mediaDevices?.getUserMedia) {
-    err.textContent = 'Your browser cannot use the mic here. Open the page over HTTPS in a recent browser.'
-    err.hidden = false
+    micStatus = 'blocked'
+    micError = 'This browser cannot use the mic here. Open the page over HTTPS in a recent browser.'
+    renderBanner()
     return
   }
   try {
     await mic.start()
   } catch (e) {
     const name = (e as DOMException).name
-    err.textContent =
+    micStatus = 'blocked'
+    micError =
       name === 'NotAllowedError'
-        ? 'Mic access is blocked. Allow the microphone for this site in your browser settings, then tap Start again.'
+        ? 'Mic access is blocked. Allow the microphone for this site in your browser settings, then try again.'
         : name === 'NotFoundError'
           ? 'No microphone found. Plug one in or try another device.'
           : 'Could not start the mic. Try reloading the page.'
-    err.hidden = false
+    renderBanner()
+    lastKey = ''
     return
   }
-  $('#start').hidden = true
+  micStatus = 'ready'
   gate = new NoiseGate()
-  await awake.on()
-  if (!looping) {
-    looping = true
-    requestAnimationFrame(loop)
-  }
+  renderBanner()
+  lastKey = ''
+  void awake.on()
 }
+
+// Browsers hold audio until the first tap. Any tap anywhere starts it.
+function unlock(): void {
+  unlockAudio()
+  if (mic.suspended) void mic.resume()
+  void awake.on()
+}
+document.addEventListener('pointerdown', unlock, { capture: true })
+document.addEventListener('keydown', unlock, { capture: true })
 
 document.addEventListener('visibilitychange', () => {
   if (!mic.running) return
@@ -300,3 +334,5 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 render()
+requestAnimationFrame(loop)
+void start()

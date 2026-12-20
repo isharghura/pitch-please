@@ -35,4 +35,12 @@ describe('NoiseGate', () => {
     for (let i = 0; i < 30; i++) g.update(0.00001)
     expect(g.update(0.0008)).toBe(false)
   })
+
+  it('ignores the silent frames before the mic delivers audio', () => {
+    const g = new NoiseGate()
+    for (let i = 0; i < 30; i++) expect(g.update(0)).toBe(false)
+    // Then the room turns out to be noisy: that is learned, not mistaken for a note.
+    for (let i = 0; i < 30; i++) expect(g.update(0.004)).toBe(false)
+    expect(g.update(0.03)).toBe(true)
+  })
 })

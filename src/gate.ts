@@ -16,17 +16,26 @@ const MIN_OPEN = 0.0012 // never open on near silence
 const MIN_FLOOR = 0.0002
 /** How fast the background estimate creeps up during a held note (per frame). */
 const SLOW_RISE = 1.004
+/** Frames used to measure the room when listening starts, about a quarter second. */
+const WARMUP_FRAMES = 15
 
 export class NoiseGate {
-  private floor: number | null = null
+  private floor = MIN_FLOOR
+  private frames = 0
   open = false
 
   /** Feed the level of one frame. Returns whether to listen to it. */
   update(level: number): boolean {
-    if (this.floor === null) {
-      // Assume the first frame after pressing Start is the room, not a note.
+    // Exact silence means the mic has not delivered audio yet: ignore it.
+    if (level <= 0) return false
+    if (++this.frames <= WARMUP_FRAMES) {
+      // Measure the room first. If a note is ringing now, the estimate falls back
+      // quickly once it fades (see below).
       this.floor = Math.max(MIN_FLOOR, level)
-    } else if (level < this.floor * 1.5) {
+      this.open = false
+      return false
+    }
+    if (level < this.floor * 1.5) {
       // Steady background (or quieter): follow it closely.
       this.floor = Math.max(MIN_FLOOR, this.floor + 0.15 * (level - this.floor))
     } else {

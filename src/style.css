@@ -42,8 +42,8 @@ button {
 .app {
   --needle: 0deg;
   position: relative;
-  display: grid;
-  grid-template-rows: auto 1fr auto auto;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
   max-width: 480px;
   height: 100dvh;
@@ -60,6 +60,23 @@ button {
 }
 .app[data-state='far'] {
   --accent: var(--far);
+}
+
+/* Shown only when the mic cannot be used */
+.mic-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 10px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--far) 15%, transparent);
+}
+.mic-banner p {
+  flex: 1;
+  margin: 0;
+  color: #ffd0cb;
+  font-size: 14px;
+  line-height: 1.4;
 }
 
 /* Header */
@@ -123,6 +140,7 @@ button {
 
 /* Meter */
 .meter {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -398,36 +416,6 @@ button {
 }
 
 
-/* Start screen */
-.start {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(6px);
-}
-
-.start-card {
-  width: 100%;
-  max-width: 360px;
-  text-align: center;
-}
-
-.start-logo {
-  font-size: 40px;
-  font-weight: 900;
-  letter-spacing: -0.03em;
-}
-
-.start-sub {
-  margin: 6px 0 32px;
-  color: var(--muted);
-  font-size: 17px;
-}
-
 .big-btn {
   width: 100%;
   min-height: 64px;
@@ -442,22 +430,7 @@ button {
   transform: scale(0.98);
 }
 
-.start-note {
-  margin: 20px 0 0;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.5;
-}
 
-.start-error {
-  margin: 16px 0 0;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--far) 15%, transparent);
-  color: #ffd0cb;
-  font-size: 14px;
-  line-height: 1.45;
-}
 
 /* Tuning sheet */
 .sheet {
