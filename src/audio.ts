@@ -17,6 +17,11 @@ export class Mic {
     return this.ctx !== null
   }
 
+  /** True when the browser is holding audio until the page is tapped. */
+  get suspended(): boolean {
+    return this.ctx !== null && this.ctx.state !== 'running'
+  }
+
   async start(): Promise<void> {
     if (this.ctx) return
     this.stream = await navigator.mediaDevices.getUserMedia({
@@ -27,7 +32,9 @@ export class Mic {
     this.analyser = this.ctx.createAnalyser()
     this.analyser.fftSize = this.buffer.length
     this.source.connect(this.analyser)
-    if (this.ctx.state === 'suspended') await this.ctx.resume()
+    // Without a tap first, some browsers keep audio suspended and resume() waits
+    // for one, so do not block on it. The app asks for a tap instead.
+    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {})
   }
 
   /** The latest chunk of audio from the mic. */
