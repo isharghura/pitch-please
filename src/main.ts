@@ -1,2 +1,199 @@
-const app = document.querySelector<HTMLDivElement>('#app')!
-app.textContent = 'Pitch Please is warming up.'
+import './style.css'
+import { Mic, ScreenAwake } from './audio'
+import { detectPitch } from './pitch'
+import { splitNote } from './notes'
+import { IN_TUNE_CENTS, Tuner, type Reading } from './tuner'
+import { STANDARD, type Tuning } from './tunings'
+
+const GAUGE_DEG = 60 // needle swing for 50 cents
+
+const tuning: Tuning = STANDARD
+const tuner = new Tuner(tuning.notes)
+const mic = new Mic()
+const awake = new ScreenAwake()
+
+const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!
+
+function gaugeSvg(): string {
+  const cx = 150
+  const cy = 160
+  const point = (cents: number, r: number) => {
+    const a = ((cents / 50) * GAUGE_DEG * Math.PI) / 180
+    return [cx + r * Math.sin(a), cy - r * Math.cos(a)].map((v) => v.toFixed(1)).join(' ')
+  }
+  let ticks = ''
+  for (let c = -50; c <= 50; c += 5) {
+    const major = c % 25 === 0
+    ticks += `<path class="tick${major ? ' major' : ''}" d="M ${point(c, 132)} L ${point(c, major ? 112 : 122)}"/>`
+  }
+  return `
+    <svg class="gauge" viewBox="0 0 300 172" aria-hidden="true">
+      <path class="zone" d="M ${point(-IN_TUNE_CENTS, 140)} A 140 140 0 0 1 ${point(IN_TUNE_CENTS, 140)} L ${point(IN_TUNE_CENTS, 104)} A 104 104 0 0 0 ${point(-IN_TUNE_CENTS, 104)} Z"/>
+      ${ticks}
+      <text class="end" x="${point(-50, 150).split(' ')[0]}" y="${point(-50, 150).split(' ')[1]}" text-anchor="middle">low</text>
+      <text class="end" x="${point(50, 150).split(' ')[0]}" y="${point(50, 150).split(' ')[1]}" text-anchor="middle">high</text>
+      <g class="needle"><path d="M ${cx} ${cy} L ${cx} ${cy - 126}"/><circle cx="${cx}" cy="${cy}" r="7"/></g>
+    </svg>`
+}
+
+function render(): void {
+  $('#app').innerHTML = `
+    <main class="app" data-state="idle">
+      <header class="top">
+        <h1 class="logo">Pitch Please</h1>
+        <div class="tuning-btn" id="tuning-btn">
+          <span class="tuning-name">${tuning.name}</span>
+          <span class="tuning-notes">${tuning.notes.map((n) => splitNote(n).name).join(' ')}</span>
+        </div>
+      </header>
+
+      <section class="meter">
+        ${gaugeSvg()}
+        <div class="readout" aria-live="polite">
+          <div class="note"><span id="note-name">&nbsp;</span><span class="octave" id="note-oct"></span></div>
+          <div class="hint" id="hint">Play a string</div>
+          <div class="detail" id="detail">&nbsp;</div>
+        </div>
+      </section>
+
+      <section class="strings" id="strings" aria-label="Strings"></section>
+      <p class="mode" id="mode"></p>
+
+      <div class="start" id="start">
+        <div class="start-card">
+          <div class="start-logo">Pitch Please</div>
+          <p class="start-sub">Free tuner for any tuning</p>
+          <button class="big-btn" id="start-btn">Start tuning</button>
+          <p class="start-note">Pitch Please listens through your mic to hear your strings. Nothing is recorded or sent anywhere.</p>
+          <p class="start-error" id="start-error" hidden></p>
+        </div>
+      </div>
+    </main>`
+
+  renderStrings()
+  $('#start').hidden = mic.running
+  $('#start-btn').addEventListener('click', start)
+}
+
+function renderStrings(): void {
+  const wrap = $('#strings')
+  wrap.style.setProperty('--count', String(tuning.notes.length))
+  wrap.innerHTML = tuning.notes
+    .map((n, i) => {
+      const { name, octave } = splitNote(n)
+      return `<button class="string" data-i="${i}" aria-label="${name}${octave}"><span class="s-name">${name}</span><span class="s-oct">${octave}</span><span class="s-check" aria-hidden="true">✓</span></button>`
+    })
+    .join('')
+  wrap.querySelectorAll<HTMLButtonElement>('.string').forEach((b) =>
+    b.addEventListener('click', () => {
+      const i = Number(b.dataset.i)
+      tuner.lock(tuner.locked === i ? null : i)
+      update(null)
+    }),
+  )
+  update(null)
+}
+
+function hintFor(r: Reading): string {
+  const c = r.cents
+  if (r.inTune) return 'In tune'
+  if (c < -100) return 'Way too low, keep tightening'
+  if (c > 100) return 'Way too high, keep loosening'
+  if (c < 0) return c > -15 ? 'A little low, tighten' : 'Too low, tighten'
+  return c < 15 ? 'A little high, loosen' : 'Too high, loosen'
+}
+
+function update(r: Reading | null): void {
+  const app = $('.app')
+  const target = r ? r.string : tuner.locked
+  const { name, octave } = target !== null ? splitNote(tuning.notes[target]) : { name: '', octave: '' }
+
+  $('#note-name').innerHTML = name || '&nbsp;'
+  $('#note-oct').textContent = octave
+
+  if (r) {
+    const abs = Math.abs(r.cents)
+    app.dataset.state = r.inTune ? 'good' : abs <= 15 ? 'close' : 'far'
+    const clamped = Math.max(-50, Math.min(50, r.cents))
+    app.style.setProperty('--needle', `${(clamped / 50) * GAUGE_DEG}deg`)
+    $('#hint').textContent = hintFor(r)
+    const off = Math.round(abs)
+    $('#detail').textContent = `Hearing ${r.heard} · ${off === 0 ? 'spot on' : `${off} cents ${r.cents < 0 ? 'low' : 'high'}`}`
+  } else {
+    app.dataset.state = 'idle'
+    app.style.setProperty('--needle', '0deg')
+    $('#hint').textContent = target !== null ? `Play the ${name} string` : 'Play a string'
+    $('#detail').innerHTML = '&nbsp;'
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.string').forEach((b) => {
+    const i = Number(b.dataset.i)
+    b.classList.toggle('active', i === target)
+    b.classList.toggle('locked', i === tuner.locked)
+    b.classList.toggle('tuned', tuner.tuned.has(i))
+    b.setAttribute('aria-pressed', String(i === tuner.locked))
+  })
+
+  $('#mode').textContent =
+    tuner.locked !== null
+      ? `Stuck on ${name}. Tap it again to go back to auto.`
+      : 'Auto: just play any string. Tap a string to stick to it.'
+}
+
+let lastKey = ''
+let looping = false
+function loop(): void {
+  if (mic.running && document.visibilityState === 'visible') {
+    const result = detectPitch(mic.read(), mic.sampleRate)
+    const r = tuner.update(result, performance.now())
+    if (r?.justTuned) navigator.vibrate?.(40)
+    const key = r ? `${r.string}:${r.cents.toFixed(1)}:${r.heard}:${[...tuner.tuned].join()}` : `idle:${tuner.locked}`
+    if (key !== lastKey) {
+      lastKey = key
+      update(r)
+    }
+  }
+  requestAnimationFrame(loop)
+}
+
+async function start(): Promise<void> {
+  const err = $('#start-error')
+  err.hidden = true
+  if (!navigator.mediaDevices?.getUserMedia) {
+    err.textContent = 'Your browser cannot use the mic here. Open the page over HTTPS in a recent browser.'
+    err.hidden = false
+    return
+  }
+  try {
+    await mic.start()
+  } catch (e) {
+    const name = (e as DOMException).name
+    err.textContent =
+      name === 'NotAllowedError'
+        ? 'Mic access is blocked. Allow the microphone for this site in your browser settings, then tap Start again.'
+        : name === 'NotFoundError'
+          ? 'No microphone found. Plug one in or try another device.'
+          : 'Could not start the mic. Try reloading the page.'
+    err.hidden = false
+    return
+  }
+  $('#start').hidden = true
+  await awake.on()
+  if (!looping) {
+    looping = true
+    requestAnimationFrame(loop)
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!mic.running) return
+  if (document.visibilityState === 'visible') {
+    void mic.resume()
+    void awake.on()
+  } else {
+    void mic.pause()
+    void awake.off()
+  }
+})
+
+render()

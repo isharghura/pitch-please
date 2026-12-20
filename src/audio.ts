@@ -1,0 +1,62 @@
+// Microphone input. Processing that phones apply for calls (echo cancel, noise
+// suppression, auto gain) distorts a guitar note, so it is all turned off.
+
+export class Mic {
+  private ctx: AudioContext | null = null
+  private analyser: AnalyserNode | null = null
+  private stream: MediaStream | null = null
+  private buffer = new Float32Array(4096)
+
+  get sampleRate(): number {
+    return this.ctx?.sampleRate ?? 48000
+  }
+
+  get running(): boolean {
+    return this.ctx !== null
+  }
+
+  async start(): Promise<void> {
+    if (this.ctx) return
+    this.stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    })
+    this.ctx = new AudioContext()
+    const source = this.ctx.createMediaStreamSource(this.stream)
+    this.analyser = this.ctx.createAnalyser()
+    this.analyser.fftSize = this.buffer.length
+    source.connect(this.analyser)
+    if (this.ctx.state === 'suspended') await this.ctx.resume()
+  }
+
+  /** The latest chunk of audio from the mic. */
+  read(): Float32Array {
+    this.analyser?.getFloatTimeDomainData(this.buffer)
+    return this.buffer
+  }
+
+  async pause(): Promise<void> {
+    await this.ctx?.suspend()
+  }
+
+  async resume(): Promise<void> {
+    await this.ctx?.resume()
+  }
+}
+
+/** Keeps the phone screen on while tuning, where supported. */
+export class ScreenAwake {
+  private lock: WakeLockSentinel | null = null
+
+  async on(): Promise<void> {
+    try {
+      this.lock = (await navigator.wakeLock?.request('screen')) ?? null
+    } catch {
+      // Not supported or not allowed. The tuner still works.
+    }
+  }
+
+  async off(): Promise<void> {
+    await this.lock?.release().catch(() => {})
+    this.lock = null
+  }
+}
