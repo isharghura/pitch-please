@@ -1,13 +1,14 @@
 :root {
-  --bg: #0f1115;
-  --panel: #191c22;
-  --panel-2: #22262e;
-  --line: #2e333d;
-  --text: #f4f5f7;
-  --muted: #9aa1ad;
-  --good: #3ddc84;
-  --close: #ffc23d;
-  --far: #ff6b5e;
+  --bg: #0f1726;
+  --panel: #172137;
+  --panel-2: #1e2a44;
+  --line: #2d3a55;
+  --text: #f2eee6;
+  --muted: #97a1b6;
+  --good: #6dc495;
+  --close: #efb45c;
+  --far: #e9776a;
+  --brand: #d4a94f;
   --accent: var(--muted);
   color-scheme: dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -74,7 +75,7 @@ button {
 .mic-banner p {
   flex: 1;
   margin: 0;
-  color: #ffd0cb;
+  color: #f6d3cd;
   font-size: 14px;
   line-height: 1.4;
 }
@@ -395,7 +396,7 @@ button {
   height: 22px;
   border-radius: 50%;
   background: var(--good);
-  color: #08140c;
+  color: var(--bg);
   font-size: 13px;
   font-weight: 900;
   line-height: 22px;
@@ -421,8 +422,8 @@ button {
   min-height: 64px;
   border: 0;
   border-radius: 20px;
-  background: var(--good);
-  color: #08140c;
+  background: var(--brand);
+  color: var(--bg);
   font-size: 20px;
   font-weight: 800;
 }
@@ -507,7 +508,7 @@ button {
 }
 .text-btn {
   padding: 0 12px;
-  color: var(--good);
+  color: var(--brand);
   font-weight: 700;
 }
 .text-btn:disabled {
@@ -537,7 +538,7 @@ button {
   text-align: left;
 }
 .row.selected .row-main {
-  border-color: var(--good);
+  border-color: var(--brand);
 }
 .row-name {
   font-weight: 700;
@@ -553,7 +554,7 @@ button {
   right: 16px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--good);
+  color: var(--brand);
   font-weight: 900;
   font-size: 18px;
 }
@@ -562,7 +563,7 @@ button {
   border: 0;
   border-radius: 14px;
   background: var(--panel-2);
-  color: var(--good);
+  color: var(--brand);
   font-weight: 700;
 }
 
@@ -601,7 +602,7 @@ button {
   border: 2px dashed var(--line);
   border-radius: 14px;
   background: none;
-  color: var(--good);
+  color: var(--brand);
   font-size: 17px;
   font-weight: 700;
 }
