@@ -3,12 +3,13 @@ import { Mic, ScreenAwake } from './audio'
 import { detectPitch } from './pitch'
 import { splitNote } from './notes'
 import { IN_TUNE_CENTS, Tuner, type Reading } from './tuner'
-import { loadSelected, noteLetters, saveSelected, type Tuning } from './tunings'
+import { detectRange, loadSelected, noteLetters, saveSelected, type Tuning } from './tunings'
 import { openPicker } from './picker'
 
 const GAUGE_DEG = 60 // needle swing for 50 cents
 
 let tuning: Tuning = loadSelected()
+let range = detectRange(tuning.notes)
 const tuner = new Tuner(tuning.notes)
 const mic = new Mic()
 const awake = new ScreenAwake()
@@ -82,7 +83,9 @@ function render(): void {
 
 function renderStrings(): void {
   const wrap = $('#strings')
-  wrap.style.setProperty('--count', String(tuning.notes.length))
+  // More than 7 strings wrap into two rows so the buttons stay thumb-sized.
+  const n = tuning.notes.length
+  wrap.style.setProperty('--count', String(n > 7 ? Math.ceil(n / 2) : n))
   wrap.innerHTML = tuning.notes
     .map((n, i) => {
       const { name, octave } = splitNote(n)
@@ -149,7 +152,7 @@ let lastKey = ''
 let looping = false
 function loop(): void {
   if (mic.running && document.visibilityState === 'visible') {
-    const result = detectPitch(mic.read(), mic.sampleRate)
+    const result = detectPitch(mic.read(), mic.sampleRate, range)
     const r = tuner.update(result, performance.now())
     if (r?.justTuned) navigator.vibrate?.(40)
     const key = r ? `${r.string}:${r.cents.toFixed(1)}:${r.heard}:${[...tuner.tuned].join()}` : `idle:${tuner.locked}`
@@ -203,6 +206,7 @@ document.addEventListener('visibilitychange', () => {
 
 function setTuning(next: Tuning): void {
   tuning = next
+  range = detectRange(next.notes)
   saveSelected(next.id)
   tuner.setNotes(next.notes)
   lastKey = ''

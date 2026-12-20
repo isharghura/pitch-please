@@ -219,6 +219,7 @@ button {
   display: grid;
   grid-template-columns: repeat(var(--count, 6), minmax(0, 1fr));
   gap: 8px;
+  row-gap: 14px;
 }
 
 .string {
@@ -478,7 +479,36 @@ button {
   font-weight: 700;
 }
 
+.chips {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+.chips::-webkit-scrollbar {
+  display: none;
+}
+.chip {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.chip.on {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
 .make-btn {
+  margin-top: 16px;
   width: 100%;
   min-height: 56px;
   border: 2px dashed var(--line);

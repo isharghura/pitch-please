@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GUITAR_TUNINGS, loadCustom, loadSelected, noteLetters, saveCustom, saveSelected, shiftNote, STANDARD } from '../src/tunings'
+import { detectRange, INSTRUMENTS, instrumentOf, loadCustom, loadSelected, noteLetters, saveCustom, saveSelected, shiftNote, STANDARD } from '../src/tunings'
 import { noteToMidi } from '../src/notes'
 
 function memoryStore() {
@@ -8,15 +8,37 @@ function memoryStore() {
 }
 
 describe('tunings', () => {
-  it('has valid presets, lowest string first', () => {
+  it('has valid presets with unique ids', () => {
     const ids = new Set<string>()
-    for (const t of GUITAR_TUNINGS) {
+    for (const t of INSTRUMENTS.flatMap((i) => i.tunings)) {
       expect(ids.has(t.id)).toBe(false)
       ids.add(t.id)
-      const midis = t.notes.map((n) => noteToMidi(n))
-      expect(midis.every((m) => m !== null)).toBe(true)
-      expect(midis[0]).toBe(Math.min(...(midis as number[])))
+      expect(t.notes.every((n) => noteToMidi(n) !== null)).toBe(true)
     }
+    expect(ids.size).toBeGreaterThan(25)
+  })
+
+  it('lists guitar and bass strings lowest first', () => {
+    for (const inst of INSTRUMENTS.filter((i) => i.id === 'guitar' || i.id === 'bass')) {
+      for (const t of inst.tunings) {
+        const m = t.notes.map((n) => noteToMidi(n)!)
+        expect(m).toEqual([...m].sort((a, b) => a - b))
+      }
+    }
+  })
+
+  it('finds the instrument of a preset', () => {
+    expect(instrumentOf(STANDARD)?.id).toBe('guitar')
+    expect(instrumentOf({ id: 'custom-x', name: 'x', notes: ['E2'] })).toBeNull()
+  })
+
+  it('sets a detection range that covers each tuning', () => {
+    const bass5 = detectRange(['B0', 'E1', 'A1', 'D2', 'G2'])
+    expect(bass5.minFreq).toBeLessThan(29)
+    expect(bass5.minFreq).toBeGreaterThanOrEqual(24)
+    const uke = detectRange(['G4', 'C4', 'E4', 'A4'])
+    expect(uke.minFreq).toBeGreaterThan(150)
+    expect(uke.maxFreq).toBeGreaterThan(900)
   })
 
   it('shifts notes by semitones within range', () => {
