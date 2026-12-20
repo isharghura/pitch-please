@@ -1,6 +1,7 @@
 // Note math. Notes are written like "E2", "F#3" or "Bb4". MIDI 69 is A4.
 
 export const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const
+export const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] as const
 
 const LETTER_STEPS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 
@@ -14,9 +15,9 @@ export function noteToMidi(note: string): number | null {
   return (Number(m[3]) + 1) * 12 + step
 }
 
-export function midiToNote(midi: number): string {
+export function midiToNote(midi: number, flats = false): string {
   const r = Math.round(midi)
-  return `${SHARP_NAMES[((r % 12) + 12) % 12]}${Math.floor(r / 12) - 1}`
+  return `${(flats ? FLAT_NAMES : SHARP_NAMES)[((r % 12) + 12) % 12]}${Math.floor(r / 12) - 1}`
 }
 
 /** Splits "F#3" into { name: "F#", octave: 3 } for display. */

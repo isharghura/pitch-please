@@ -6,8 +6,10 @@ import { playNote, stopNote } from './tone'
 import { IN_TUNE_CENTS, Tuner, type Reading } from './tuner'
 import { DEFAULT_A4, detectRange, loadA4, loadSelected, noteLetters, saveA4, saveSelected, type Tuning } from './tunings'
 import { openPicker } from './picker'
+import { arrowCount, rulerMarker, rulerMarks } from './ruler'
 
 const GAUGE_DEG = 60 // needle swing for 50 cents
+const ARROW = '<svg viewBox="0 0 14 24"><path d="M3 3 L11 12 L3 21"/></svg>'
 
 let tuning: Tuning = loadSelected()
 let range = detectRange(tuning.notes)
@@ -44,6 +46,7 @@ function gaugeSvg(): string {
 }
 
 function render(): void {
+  rulerFor = '\u0000'
   $('#app').innerHTML = `
     <main class="app" data-state="idle">
       <header class="top">
@@ -58,10 +61,22 @@ function render(): void {
       <section class="meter">
         ${gaugeSvg()}
         <div class="readout" aria-live="polite">
-          <div class="note"><span id="note-name">&nbsp;</span><span class="octave" id="note-oct"></span></div>
+          <div class="note-row">
+            <div class="arrows left" aria-hidden="true">${ARROW.repeat(3)}</div>
+            <div class="note"><span id="note-name">&nbsp;</span><span class="octave" id="note-oct"></span></div>
+            <div class="arrows right" aria-hidden="true">${ARROW.repeat(3)}</div>
+          </div>
           <div class="hint" id="hint">Play a string</div>
-          <div class="detail" id="detail">&nbsp;</div>
         </div>
+        <div class="ruler" aria-hidden="true">
+          <div class="ruler-track">
+            <div class="ruler-zone"></div>
+            <div class="ruler-ticks" id="ruler-ticks"></div>
+            <div class="ruler-pill" id="ruler-pill"></div>
+          </div>
+          <div class="ruler-labels" id="ruler-labels"></div>
+        </div>
+        <div class="detail" id="detail">&nbsp;</div>
       </section>
 
       <section class="strings" id="strings" aria-label="Strings"></section>
@@ -140,6 +155,27 @@ function hintFor(r: Reading): string {
   return c < 15 ? 'A little high, loosen' : 'Too high, loosen'
 }
 
+let rulerFor = ''
+function renderRuler(target: string | null): void {
+  if (target === rulerFor) return
+  rulerFor = target ?? ''
+  const marks = target ? rulerMarks(target) : []
+  $('#ruler-labels').innerHTML = marks
+    .map(
+      (m) =>
+        `<span class="ruler-label${m.target ? ' target' : ''}" style="left:${m.pos}%">${m.name}<small>${m.octave}</small></span>`,
+    )
+    .join('')
+  // A tick at every note and a smaller one halfway between.
+  let ticks = ''
+  for (let k = -5; k <= 5; k++) {
+    if (!marks.length) break
+    const pos = 50 + (k / 2 / 2.5) * 44
+    ticks += `<i class="${k % 2 === 0 ? 'major' : ''}" style="left:${pos}%"></i>`
+  }
+  $('#ruler-ticks').innerHTML = ticks
+}
+
 function update(r: Reading | null): void {
   const app = $('.app')
   const target = r ? r.string : tuner.locked
@@ -154,12 +190,22 @@ function update(r: Reading | null): void {
     const clamped = Math.max(-50, Math.min(50, r.cents))
     app.style.setProperty('--needle', `${(clamped / 50) * GAUGE_DEG}deg`)
     $('#hint').textContent = hintFor(r)
+    renderRuler(tuning.notes[r.string])
+    const marker = rulerMarker(r.cents, r.freq, tuning.notes[r.string], a4)
+    const pill = $('#ruler-pill')
+    pill.style.left = `${marker.pos}%`
+    pill.textContent = marker.beyond < 0 ? `◀ ${marker.label}` : marker.beyond > 0 ? `${marker.label} ▶` : marker.label
+    pill.hidden = false
+    setArrows(r.cents)
     const off = Math.round(abs)
     $('#detail').textContent = `Hearing ${r.heard} · ${off === 0 ? 'spot on' : `${off} cents ${r.cents < 0 ? 'low' : 'high'}`}`
   } else {
     app.dataset.state = 'idle'
     app.style.setProperty('--needle', '0deg')
     $('#hint').textContent = target !== null ? `Play the ${name} string` : 'Play a string'
+    renderRuler(target !== null ? tuning.notes[target] : null)
+    $('#ruler-pill').hidden = true
+    setArrows(0)
     $('#detail').innerHTML = '&nbsp;'
   }
 
@@ -176,6 +222,18 @@ function update(r: Reading | null): void {
     : tuner.locked !== null
       ? `Stuck on ${name}. Tap it again to go back to auto.`
       : 'Auto: just play any string. Tap a string to stick to it.'
+}
+
+/** Light the arrows on the side you need to move toward: left when low, right when high. */
+function setArrows(cents: number): void {
+  const n = arrowCount(cents)
+  const side = cents < 0 ? '.arrows.left' : '.arrows.right'
+  document.querySelectorAll<HTMLElement>('.arrows svg').forEach((el) => el.classList.remove('lit'))
+  if (!n) return
+  // Light from the note outward, so the arrow closest to the note comes on first.
+  const arrows = [...document.querySelectorAll<SVGElement>(`${side} svg`)]
+  const inner = cents < 0 ? arrows.reverse() : arrows
+  inner.slice(0, n).forEach((el) => el.classList.add('lit'))
 }
 
 let lastKey = ''
