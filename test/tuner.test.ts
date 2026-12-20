@@ -53,6 +53,11 @@ describe('Tuner', () => {
     expect(t.update(null, 2000)).toBeNull()
   })
 
+  it('spells the heard note like the tuning does', () => {
+    const t = new Tuner(['Eb2', 'Ab2'])
+    expect(t.update(at('Eb2', 10), 0)!.heard).toBe('Eb2')
+  })
+
   it('uses the A4 reference', () => {
     const t = new Tuner(['A4'], 432)
     expect(t.update({ freq: 432, clarity: 1 }, 0)!.cents).toBeCloseTo(0, 3)

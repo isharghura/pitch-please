@@ -1,5 +1,5 @@
 import type { PitchResult } from './pitch'
-import { centsOff, nearestNote, noteToFreq } from './notes'
+import { centsOff, nearestNote, noteToFreq, noteToMidi } from './notes'
 
 export interface Reading {
   /** Index of the string being tuned. */
@@ -24,6 +24,7 @@ const SWITCH_FRAMES = 3
 /** Turns raw pitch detections into a steady, readable tuner reading. */
 export class Tuner {
   private freqs: number[] = []
+  private notes: string[] = []
   private current = -1
   private pending = -1
   private pendingCount = 0
@@ -40,6 +41,7 @@ export class Tuner {
   }
 
   setNotes(notes: string[], a4 = this.a4): void {
+    this.notes = notes
     this.a4 = a4
     this.freqs = notes.map((n) => noteToFreq(n, a4))
     this.locked = null
@@ -129,7 +131,11 @@ export class Tuner {
       if (Math.abs(cents) > 15) this.tuned.delete(target)
     }
 
-    this.last = { string: target, cents, freq, heard: nearestNote(freq, this.a4).note, inTune, justTuned }
+    // Spell the heard note the way the tuning does (Eb rather than D#) when they match.
+    const near = nearestNote(freq, this.a4)
+    const heard = near.midi === noteToMidi(this.notes[target]) ? this.notes[target] : near.note
+
+    this.last = { string: target, cents, freq, heard, inTune, justTuned }
     return this.last
   }
 }
