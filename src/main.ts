@@ -1,7 +1,8 @@
 import './style.css'
 import { Mic, ScreenAwake } from './audio'
 import { detectPitch } from './pitch'
-import { splitNote } from './notes'
+import { noteToFreq, splitNote } from './notes'
+import { playNote, stopNote } from './tone'
 import { IN_TUNE_CENTS, Tuner, type Reading } from './tuner'
 import { DEFAULT_A4, detectRange, loadA4, loadSelected, noteLetters, saveA4, saveSelected, type Tuning } from './tunings'
 import { openPicker } from './picker'
@@ -10,6 +11,9 @@ const GAUGE_DEG = 60 // needle swing for 50 cents
 
 let tuning: Tuning = loadSelected()
 let range = detectRange(tuning.notes)
+let soundOn = false
+/** Ignore the mic until this time so the tuner does not hear its own reference note. */
+let muteUntil = 0
 let a4 = loadA4()
 const tuner = new Tuner(tuning.notes, a4)
 const mic = new Mic()
@@ -61,7 +65,10 @@ function render(): void {
       </section>
 
       <section class="strings" id="strings" aria-label="Strings"></section>
-      <p class="mode" id="mode"></p>
+      <div class="below">
+        <button class="sound-btn" id="sound-btn" aria-pressed="false">♪ Hear notes</button>
+        <p class="mode" id="mode"></p>
+      </div>
 
       <div class="start" id="start">
         <div class="start-card">
@@ -78,6 +85,21 @@ function render(): void {
   $('.tuning-notes').textContent = noteLetters(tuning.notes) + (a4 === DEFAULT_A4 ? '' : ` · A${a4}`)
   $('#tuning-btn').addEventListener('click', () => openPicker({ current: tuning, a4, onPick: setTuning, onA4: setA4 }))
   renderStrings()
+  const soundBtn = $<HTMLButtonElement>('#sound-btn')
+  const syncSound = () => {
+    soundBtn.setAttribute('aria-pressed', String(soundOn))
+    soundBtn.classList.toggle('on', soundOn)
+    update(null)
+  }
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn
+    if (!soundOn) {
+      stopNote()
+      muteUntil = 0
+    }
+    syncSound()
+  })
+  syncSound()
   $('#start').hidden = mic.running
   $('#start-btn').addEventListener('click', start)
 }
@@ -96,7 +118,13 @@ function renderStrings(): void {
   wrap.querySelectorAll<HTMLButtonElement>('.string').forEach((b) =>
     b.addEventListener('click', () => {
       const i = Number(b.dataset.i)
-      tuner.lock(tuner.locked === i ? null : i)
+      if (soundOn) {
+        // Hear it, then match it: play the note and stick to that string.
+        muteUntil = playNote(noteToFreq(tuning.notes[i], a4)) + 150
+        tuner.lock(i)
+      } else {
+        tuner.lock(tuner.locked === i ? null : i)
+      }
       update(null)
     }),
   )
@@ -143,8 +171,9 @@ function update(r: Reading | null): void {
     b.setAttribute('aria-pressed', String(i === tuner.locked))
   })
 
-  $('#mode').textContent =
-    tuner.locked !== null
+  $('#mode').textContent = soundOn
+    ? 'Tap a string to hear its note, then play along until it matches.'
+    : tuner.locked !== null
       ? `Stuck on ${name}. Tap it again to go back to auto.`
       : 'Auto: just play any string. Tap a string to stick to it.'
 }
@@ -153,7 +182,7 @@ let lastKey = ''
 let looping = false
 function loop(): void {
   if (mic.running && document.visibilityState === 'visible') {
-    const result = detectPitch(mic.read(), mic.sampleRate, range)
+    const result = performance.now() < muteUntil ? null : detectPitch(mic.read(), mic.sampleRate, range)
     const r = tuner.update(result, performance.now())
     if (r?.justTuned) navigator.vibrate?.(40)
     const key = r ? `${r.string}:${r.cents.toFixed(1)}:${r.heard}:${[...tuner.tuned].join()}` : `idle:${tuner.locked}`
