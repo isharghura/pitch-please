@@ -519,6 +519,40 @@ button {
   font-weight: 700;
 }
 
+.ref {
+  margin-top: 28px;
+  padding: 14px 16px 4px;
+  border-radius: 16px;
+  background: var(--panel-2);
+}
+.ref-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.ref-title {
+  font-weight: 700;
+  font-size: 16px;
+}
+.ref-row {
+  display: grid;
+  grid-template-columns: 64px 1fr 64px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.ref-value {
+  text-align: center;
+  font-size: 18px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ref-value b {
+  color: var(--text);
+  font-size: 24px;
+}
+
 /* Editor */
 .field {
   display: grid;

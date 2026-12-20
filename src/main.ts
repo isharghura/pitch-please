@@ -3,14 +3,15 @@ import { Mic, ScreenAwake } from './audio'
 import { detectPitch } from './pitch'
 import { splitNote } from './notes'
 import { IN_TUNE_CENTS, Tuner, type Reading } from './tuner'
-import { detectRange, loadSelected, noteLetters, saveSelected, type Tuning } from './tunings'
+import { DEFAULT_A4, detectRange, loadA4, loadSelected, noteLetters, saveA4, saveSelected, type Tuning } from './tunings'
 import { openPicker } from './picker'
 
 const GAUGE_DEG = 60 // needle swing for 50 cents
 
 let tuning: Tuning = loadSelected()
 let range = detectRange(tuning.notes)
-const tuner = new Tuner(tuning.notes)
+let a4 = loadA4()
+const tuner = new Tuner(tuning.notes, a4)
 const mic = new Mic()
 const awake = new ScreenAwake()
 
@@ -74,8 +75,8 @@ function render(): void {
     </main>`
 
   $('.tuning-name').textContent = tuning.name
-  $('.tuning-notes').textContent = noteLetters(tuning.notes)
-  $('#tuning-btn').addEventListener('click', () => openPicker(tuning, setTuning))
+  $('.tuning-notes').textContent = noteLetters(tuning.notes) + (a4 === DEFAULT_A4 ? '' : ` · A${a4}`)
+  $('#tuning-btn').addEventListener('click', () => openPicker({ current: tuning, a4, onPick: setTuning, onA4: setA4 }))
   renderStrings()
   $('#start').hidden = mic.running
   $('#start-btn').addEventListener('click', start)
@@ -208,9 +209,21 @@ function setTuning(next: Tuning): void {
   tuning = next
   range = detectRange(next.notes)
   saveSelected(next.id)
-  tuner.setNotes(next.notes)
+  tuner.setNotes(next.notes, a4)
   lastKey = ''
   render()
+}
+
+function setA4(next: number): void {
+  a4 = next
+  saveA4(next)
+  tuner.setNotes(tuning.notes, a4)
+  lastKey = ''
+  $('.tuning-notes').textContent = noteLetters(tuning.notes) + (a4 === DEFAULT_A4 ? '' : ` · A${a4}`)
+}
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js'))
 }
 
 render()

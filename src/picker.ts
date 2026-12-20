@@ -4,6 +4,8 @@
 import { splitNote } from './notes'
 import {
   allTunings,
+  clampA4,
+  DEFAULT_A4,
   GUITAR_TUNINGS,
   INSTRUMENTS,
   instrumentOf,
@@ -24,7 +26,14 @@ function noteHtml(note: string): string {
   return `${esc(name)}<span class="oct">${esc(octave)}</span>`
 }
 
-export function openPicker(current: Tuning, onPick: (t: Tuning) => void): void {
+export interface PickerOptions {
+  current: Tuning
+  a4: number
+  onPick: (t: Tuning) => void
+  onA4: (a4: number) => void
+}
+
+export function openPicker({ current, a4, onPick, onA4 }: PickerOptions): void {
   const dialog = document.createElement('dialog')
   dialog.className = 'sheet'
   document.body.append(dialog)
@@ -76,8 +85,30 @@ export function openPicker(current: Tuning, onPick: (t: Tuning) => void): void {
       <div class="sheet-body">
         <div class="rows">${list.map(row).join('')}</div>
         <button class="make-btn" data-new>+ Make your own</button>
+        <div class="ref">
+          <div class="ref-top">
+            <span class="ref-title">Reference pitch</span>
+            <button class="text-btn ref-reset" data-a4-reset ${a4 === DEFAULT_A4 ? 'hidden' : ''}>Reset</button>
+          </div>
+          <div class="ref-row">
+            <button class="step" data-a4="-1" aria-label="Lower reference pitch">−</button>
+            <span class="ref-value" aria-live="polite">A = <b id="a4-value">${a4}</b> Hz</span>
+            <button class="step" data-a4="1" aria-label="Raise reference pitch">+</button>
+          </div>
+          <p class="help">Almost everything uses 440. Only change this if your band, piano or recording is tuned differently.</p>
+        </div>
       </div>`
     wire()
+    const setA4 = (next: number) => {
+      a4 = clampA4(next)
+      dialog.querySelector('#a4-value')!.textContent = String(a4)
+      dialog.querySelector<HTMLButtonElement>('[data-a4-reset]')!.hidden = a4 === DEFAULT_A4
+      onA4(a4)
+    }
+    dialog.querySelectorAll<HTMLButtonElement>('[data-a4]').forEach((b) =>
+      b.addEventListener('click', () => setA4(a4 + Number(b.dataset.a4))),
+    )
+    dialog.querySelector('[data-a4-reset]')!.addEventListener('click', () => setA4(DEFAULT_A4))
     dialog.querySelector('.chip.on')?.scrollIntoView({ inline: 'center', block: 'nearest' })
   }
 
