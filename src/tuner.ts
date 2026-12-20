@@ -15,7 +15,7 @@ export interface Reading {
 }
 
 export const IN_TUNE_CENTS = 5
-const MIN_CLARITY = 0.85
+const MIN_CLARITY = 0.8
 const HOLD_MS = 1500
 const RESET_GAP_MS = 250
 const TUNED_AFTER_MS = 500
@@ -32,7 +32,6 @@ export class Tuner {
   private lastHeard = -Infinity
   private inTuneSince: number | null = null
   private last: Reading | null = null
-  locked: number | null = null
   readonly tuned = new Set<number>()
   private history: number[] = []
 
@@ -44,13 +43,7 @@ export class Tuner {
     this.notes = notes
     this.a4 = a4
     this.freqs = notes.map((n) => noteToFreq(n, a4))
-    this.locked = null
     this.tuned.clear()
-    this.resetReading()
-  }
-
-  lock(index: number | null): void {
-    this.locked = index
     this.resetReading()
   }
 
@@ -92,27 +85,22 @@ export class Tuner {
     if (this.history.length > 5) this.history.shift()
     const freq = [...this.history].sort((a, b) => a - b)[this.history.length >> 1]
 
-    let target: number
-    if (this.locked !== null) {
-      target = this.locked
-    } else {
-      const nearest = this.nearestString(freq)
-      if (this.current < 0 || nearest === this.current) {
+    const nearest = this.nearestString(freq)
+    if (this.current < 0 || nearest === this.current) {
+      this.current = nearest
+      this.pendingCount = 0
+    } else if (nearest === this.pending) {
+      if (++this.pendingCount >= SWITCH_FRAMES) {
         this.current = nearest
         this.pendingCount = 0
-      } else if (nearest === this.pending) {
-        if (++this.pendingCount >= SWITCH_FRAMES) {
-          this.current = nearest
-          this.pendingCount = 0
-          this.smooth = null
-          this.inTuneSince = null
-        }
-      } else {
-        this.pending = nearest
-        this.pendingCount = 1
+        this.smooth = null
+        this.inTuneSince = null
       }
-      target = this.current
+    } else {
+      this.pending = nearest
+      this.pendingCount = 1
     }
+    const target = this.current
 
     const raw = centsOff(freq, this.freqs[target])
     this.smooth = this.smooth === null || Math.abs(raw - this.smooth) > 30 ? raw : this.smooth + 0.35 * (raw - this.smooth)

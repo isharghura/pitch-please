@@ -8,7 +8,7 @@ let current: { stop: () => void } | null = null
 const HARMONICS = [0, 1, 0.7, 0.45, 0.3, 0.2, 0.12, 0.08]
 
 /** Plays `freq` for about `seconds`. Returns when, in performance.now() time, it ends. */
-export function playNote(freq: number, seconds = 2.2): number {
+export function playNote(freq: number, seconds = 1.6): number {
   ctx ??= new AudioContext()
   void ctx.resume()
   wave ??= ctx.createPeriodicWave(new Float32Array(HARMONICS.length), Float32Array.from(HARMONICS))
@@ -37,9 +37,4 @@ export function playNote(freq: number, seconds = 2.2): number {
     if (current?.stop === stop) current = null
   }
   return performance.now() + seconds * 1000
-}
-
-export function stopNote(): void {
-  current?.stop()
-  current = null
 }

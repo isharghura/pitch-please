@@ -38,14 +38,6 @@ describe('Tuner', () => {
     expect(r.string).toBe(4)
   })
 
-  it('respects a locked string even when far away', () => {
-    const t = new Tuner(['D2', 'A2', 'D3', 'G3', 'B3', 'E4'])
-    t.lock(0)
-    const r = t.update(at('E2'), 0)!
-    expect(r.string).toBe(0)
-    expect(r.cents).toBeCloseTo(200, 0)
-  })
-
   it('holds the last reading briefly, then goes quiet', () => {
     const t = new Tuner(STD)
     t.update(at('E2'), 0)
