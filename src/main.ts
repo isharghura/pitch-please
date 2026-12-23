@@ -108,10 +108,16 @@ function renderBanner(): void {
   $('#mic-msg').textContent = micError
 }
 
+/** True when the screen will turn off unless the page gets its first tap. */
+function screenNeedsTap(): boolean {
+  return awake.refused && navigator.userActivation?.hasBeenActive === false
+}
+
 function idleHint(target: string | null): string {
   if (micStatus === 'asking') return 'Allow the mic so it can hear you'
   if (micStatus === 'blocked') return 'The mic is off'
   if (mic.suspended) return 'Tap anywhere to start listening'
+  if (screenNeedsTap()) return 'Tap anywhere to keep the screen on'
   return target ? `Listen, then play your ${target} string` : 'Play a string, or tap one to hear it'
 }
 
@@ -252,7 +258,7 @@ function loop(): void {
     }
   }
   const r = mic.running ? lastReading : null
-  const key = r ? `${r.string}:${r.cents.toFixed(1)}:${r.heard}:${[...tuner.tuned].join()}` : `idle:${playing}:${micStatus}:${mic.suspended}`
+  const key = r ? `${r.string}:${r.cents.toFixed(1)}:${r.heard}:${[...tuner.tuned].join()}` : `idle:${playing}:${micStatus}:${mic.suspended}:${screenNeedsTap()}`
   if (key !== lastKey) {
     lastKey = key
     update(r)
@@ -292,14 +298,18 @@ async function start(): Promise<void> {
   void awake.on()
 }
 
-// Browsers hold audio until the first tap. Any tap anywhere starts it.
+// Browsers hold audio, and iPhones the screen lock, until the first tap. Any tap
+// anywhere starts them.
 function unlock(): void {
   unlockAudio()
   if (mic.suspended) void mic.resume()
   void awake.on()
 }
-document.addEventListener('pointerdown', unlock, { capture: true })
-document.addEventListener('keydown', unlock, { capture: true })
+// By the spec a touch only counts as a tap once the finger lifts, so pointerdown
+// alone can be too early.
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
+  document.addEventListener(type, unlock, { capture: true })
+}
 
 document.addEventListener('visibilitychange', () => {
   if (!mic.running) return
