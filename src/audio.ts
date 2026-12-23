@@ -52,20 +52,44 @@ export class Mic {
   }
 }
 
-/** Keeps the phone screen on while tuning, where supported. */
+/**
+ * Keeps the phone screen on while tuning, where supported. iPhones refuse until
+ * the page has been tapped, so on() is safe to call again on every tap.
+ */
 export class ScreenAwake {
   private lock: WakeLockSentinel | null = null
+  private wanted = false
+
+  /** True when the browser refused the last request, so the screen can still turn off. */
+  refused = false
 
   async on(): Promise<void> {
+    this.wanted = true
+    if (this.lock || !navigator.wakeLock) return
+    // A request already waiting may be about to be refused, so do not let it block this one.
     try {
-      this.lock = (await navigator.wakeLock?.request('screen')) ?? null
+      const lock = await navigator.wakeLock.request('screen')
+      if (!this.wanted || this.lock) {
+        // Turned off, or another request got there first.
+        await lock.release().catch(() => {})
+        return
+      }
+      this.lock = lock
+      this.refused = false
+      // The phone can take the lock back. Forget it so the next on() asks again.
+      lock.addEventListener('release', () => {
+        if (this.lock === lock) this.lock = null
+      })
     } catch {
-      // Not supported or not allowed. The tuner still works.
+      // The tuner still works without it.
+      this.refused = !this.lock
     }
   }
 
   async off(): Promise<void> {
-    await this.lock?.release().catch(() => {})
+    this.wanted = false
+    const lock = this.lock
     this.lock = null
+    await lock?.release().catch(() => {})
   }
 }
