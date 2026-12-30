@@ -92,7 +92,7 @@ function render(): void {
     </main>`
 
   $('.tuning-name').textContent = tuning.name
-  $('.tuning-notes').textContent = noteLetters(tuning.notes) + (a4 === DEFAULT_A4 ? '' : ` · A${a4}`)
+  $('.tuning-notes').textContent = noteLetters(tuning.notes) + (a4 === DEFAULT_A4 ? '' : ` (A${a4})`)
   $('#tuning-btn').addEventListener('click', () => openPicker({ current: tuning, a4, onPick: setTuning, onA4: setA4 }))
   renderStrings()
   $('#mic-retry').addEventListener('click', () => void start())
@@ -203,7 +203,7 @@ function update(r: Reading | null): void {
     pill.hidden = false
     setArrows(r.cents)
     const off = Math.round(abs)
-    $('#detail').textContent = `Hearing ${r.heard} · ${off === 0 ? 'spot on' : `${off} cents ${r.cents < 0 ? 'low' : 'high'}`}`
+    $('#detail').textContent = `Hearing ${r.heard}, ${off === 0 ? 'spot on' : `${off} cents ${r.cents < 0 ? 'low' : 'high'}`}`
   } else {
     app.dataset.state = 'idle'
     app.style.setProperty('--needle', '0deg')
@@ -336,7 +336,7 @@ function setA4(next: number): void {
   saveA4(next)
   tuner.setNotes(tuning.notes, a4)
   lastKey = ''
-  $('.tuning-notes').textContent = noteLetters(tuning.notes) + (a4 === DEFAULT_A4 ? '' : ` · A${a4}`)
+  $('.tuning-notes').textContent = noteLetters(tuning.notes) + (a4 === DEFAULT_A4 ? '' : ` (A${a4})`)
 }
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
